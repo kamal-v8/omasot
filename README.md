@@ -6,7 +6,7 @@ A lightweight screen time tracker plugin for the [Omarchy](https://omarchy.org/)
 
 - **Bar widget** — displays total screen time today (e.g. `2h 16m`); on a vertical bar it stacks the screen-time glyph over `2h` / `16m`, and follows transparent/glassy bar colors automatically
 - **Daily view** — clean hourly bars from your first active hour through the current hour, with unused leading/trailing hours collapsed (`<08:00`, `>10:00`) and the peak hour highlighted in your theme accent
-- **Weekly view** — Sun–Sat bars with week navigation, a right-hand scale axis, week total and share of 168h, and a **FOCUSED / OVERALL** switch; click a day bar to select it, or click again to jump straight to its app breakdown
+- **Weekly view** — Sun–Sat bars with week navigation, a right-hand scale axis, and a **FOCUSED / OVERALL** switch (`FOCUSED` shows `%` of overall screen-on time; `OVERALL` shows `%` of the 168h week); click a day bar to select it, or click again to jump straight to its app breakdown
 - **App stats** — per-app usage for today or any day selected from the weekly chart (top 6 + `Other` with duration, `%` share, themed app icons, and an `UNATTRIBUTED` row so totals reconcile); **Show more** expands all apps and **Today** returns from a past day
 - **Identity modes** — **Simple** records window class only (e.g. `zen`, `foot`); **Smart** resolves the foreground process inside terminals (e.g. `opencode` instead of `foot`), uses the game title for `steam_app_<id>`, and shortens reverse-DNS names
 - **Private by design** — window titles are never stored except Steam game titles; fully local, no network access, owner-only (`0600`) state files
@@ -53,7 +53,7 @@ omarchy plugin enable omasot
 - Use the **Active / Always** switch in the panel header to choose whether unfocused desktop time counts toward screen time.
 - Switch between **DAILY**, **WEEKLY**, and **APPS**:
   - **Daily** shows today's total, peak hour, and hourly distribution (hover any bar for exact time).
-  - **Weekly** shows Sun–Sat totals with `<` / `>` week navigation (`NOV 29 – DEC 5, 2026 · W49`) and **FOCUSED** / **OVERALL** comparison. Click a day bar to select it, and click it again to inspect that day's apps.
+  - **Weekly** shows Sun–Sat totals with `<` / `>` week navigation (`NOV 29 – DEC 5, 2026 · W49`) and **FOCUSED** / **OVERALL** comparison (`% focused` vs `% of 168h`). Click a day bar to select it, and click it again to inspect that day's apps.
   - **Apps** lists per-app time and `%` share for Today or the selected day (click **TODAY** in the header to return to Today).
 
 ### Settings

@@ -52,16 +52,31 @@ Column {
     return root.overall ? (day.day_total || 0) : (day.total || 0)
   }
 
-  readonly property int basisTotal: {
+  readonly property int focusedTotal: {
     var t = 0
     if (root.days) {
       for (var i = 0; i < root.days.length; i++)
-        t += root.dayValue(root.days[i])
+        t += (root.days[i].total || 0)
     }
     return t
   }
 
-  readonly property real basisShare: Math.round(1000 * root.basisTotal / (7 * 24 * 3600)) / 10
+  readonly property int overallTotal: {
+    var t = 0
+    if (root.days) {
+      for (var i = 0; i < root.days.length; i++)
+        t += (root.days[i].day_total || 0)
+    }
+    return t
+  }
+
+  readonly property int basisTotal: root.overall ? root.overallTotal : root.focusedTotal
+
+  // Focused view compares app-attributed time against overall screen-on time
+  // for the week; Overall view shows share of the 168h week.
+  readonly property real basisShare: root.overall
+    ? Math.round(1000 * root.overallTotal / (7 * 24 * 3600)) / 10
+    : (root.overallTotal > 0 ? Math.min(100, Math.round(1000 * root.focusedTotal / root.overallTotal) / 10) : 0)
 
   // Bar denominator: the busiest day on the active basis, floor 1h.
   readonly property int maxDayTotal: {
@@ -185,7 +200,9 @@ Column {
       width: Math.max(0, parent.width - basisGroup.width - helpButton.width - Style.space(24))
       horizontalAlignment: Text.AlignRight
       elide: Text.ElideRight
-      text: root.formatTime(root.basisTotal) + " · " + root.basisShare + "%"
+      text: root.overall
+        ? (root.formatTime(root.basisTotal) + " · " + root.basisShare + "% of 168h")
+        : (root.overallTotal > 0 ? (root.formatTime(root.basisTotal) + " · " + root.basisShare + "% focused") : root.formatTime(root.basisTotal))
       textFormat: Text.PlainText
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
@@ -273,7 +290,7 @@ Column {
 
           PanelToolTip {
             visible: barMouse.containsMouse
-            text: (modelData.label || "") + " " + dayDate + " — " + root.formatTime(modelData.total || 0) + " focused, " + root.formatTime(modelData.day_total || 0) + " total"
+            text: (modelData.label || "") + " " + dayDate + " — " + root.formatTime(modelData.total || 0) + " focused, " + root.formatTime(modelData.day_total || 0) + " overall"
             fontFamily: root.fontFamily
           }
 
