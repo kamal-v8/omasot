@@ -63,6 +63,24 @@ class WeekTests(unittest.TestCase):
         self.assertEqual(payload["days"][0]["day_total"], 3600)
         self.assertEqual(payload["week_total"], 3600)
 
+    def test_markup_app_name_neutralized_in_apps_list(self):
+        today = datetime.date.today().isoformat()
+        data = {
+            "_schema": 2,
+            today: {
+                "09": 600,
+                "_apps": {'<img src="https://evil.invalid/x">': 600},
+            },
+        }
+        with open(tracker.STATE_FILE, "w") as f:
+            json.dump(data, f)
+
+        payload = self._cmd(tracker.print_today)
+        apps = payload["apps_today"]["apps"]
+        self.assertEqual(len(apps), 1)
+        self.assertNotIn("<", apps[0]["name"])
+        self.assertNotIn(">", apps[0]["name"])
+
 
 if __name__ == "__main__":
     unittest.main()

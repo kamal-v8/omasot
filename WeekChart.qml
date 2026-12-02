@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // WeekChart — self-contained weekly overview (Sun–Sat) with a basis
@@ -17,12 +18,13 @@ Column {
   spacing: Style.space(8)
 
   // ── In: theming from host panel ─────────────────────────────────
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
 
   // "focused" | "overall" — owned by the host panel so it survives view
   // switches (this component is recreated by a Loader each time).
   property string basis: "focused"
+  property bool canInspectApps: true
 
   // ── State ───────────────────────────────────────────────────────
   property int weekOffset: 0
@@ -33,6 +35,7 @@ Column {
   property string selectedDate: ""
 
   signal daySelected(string dateStr, var dayData)
+  signal inspectRequested()
 
   readonly property string todayStr: {
     var d = new Date()
@@ -79,6 +82,8 @@ Column {
     var s = Math.floor(sec || 0)
     if (s <= 0)
       return "0m"
+    if (s < 60)
+      return s + "s"
     var mins = Math.round(s / 60)
     var h = Math.floor(mins / 60)
     var mm = mins % 60
@@ -112,8 +117,8 @@ Column {
       id: prevButton
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      // U+F0141 chevron-left (same glyph as clock panel "Previous month").
-      iconText: "󰅁"
+      // U+F0141 chevron-left / U+F0142 chevron-right (mirrored for RTL).
+      iconText: Commons.I18n.rightToLeft ? "󰅂" : "󰅁"
       tooltipText: "Previous week"
       foreground: root.foreground
       fontFamily: root.fontFamily
@@ -124,8 +129,7 @@ Column {
       id: nextButton
       anchors.left: prevButton.right
       anchors.verticalCenter: parent.verticalCenter
-      // U+F0142 chevron-right (same glyph as clock panel "Next month").
-      iconText: "󰅂"
+      iconText: Commons.I18n.rightToLeft ? "󰅁" : "󰅂"
       tooltipText: "Next week"
       foreground: root.foreground
       fontFamily: root.fontFamily
@@ -193,7 +197,7 @@ Column {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       iconText: "?"
-      tooltipText: "Weekly totals, Sunday to Saturday. Focused counts only seconds attributed to the focused app; overall is all screen-on time (display on, session unlocked). Click a bar to inspect that day."
+      tooltipText: "Weekly totals, Sunday to Saturday. Focused counts only seconds attributed to the focused app; overall is all screen-on time (display on, session unlocked). Click a bar to select that day, click again for apps."
       foreground: root.foreground
       fontFamily: root.fontFamily
     }
@@ -248,16 +252,23 @@ Column {
           width: (parent.width - (6 * Style.space(4))) / 7
           height: parent.height
 
-          property int value: root.dayValue(modelData)
-          property string dayDate: modelData.date || ""
-          property bool isSelected: root.selectedDate !== "" && root.selectedDate === dayDate
+          readonly property int value: root.dayValue(modelData)
+          readonly property string dayDate: modelData.date || ""
+          readonly property bool isSelected: root.selectedDate !== "" && root.selectedDate === dayDate
 
           Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            width: parent.width
-            height: Math.max(1, (value / root.maxDayTotal) * parent.height)
-            color: isSelected ? Color.accent : (value > 0 ? root.foreground : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1))
-            radius: Math.min(Style.space(4), width / 2)
+            width: Math.min(parent.width, Style.space(34))
+            height: value > 0
+              ? Math.max(Style.space(3), Math.round((value / root.maxDayTotal) * parent.height))
+              : 1
+            color: isSelected
+              ? Commons.Color.accent
+              : (value > 0 ? root.foreground : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.12))
+            radius: (Style.cornerRadius > 0 && value > 0)
+              ? Math.min(Style.space(4), width / 2, height / 2)
+              : 0
           }
 
           PanelToolTip {
@@ -270,11 +281,17 @@ Column {
             id: barMouse
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             // LeftButton (not NoButton): this area is clickable — it emits
             // daySelected. Hover-only areas use Qt.NoButton per the Panel
             // pattern so panel scrolling still works.
             acceptedButtons: Qt.LeftButton
-            onClicked: root.daySelected(dayDate, modelData)
+            onClicked: {
+              var alreadySelected = isSelected
+              root.daySelected(dayDate, modelData)
+              if (alreadySelected && root.canInspectApps)
+                root.inspectRequested()
+            }
           }
         }
       }
@@ -294,7 +311,7 @@ Column {
         width: (parent.width - (6 * Style.space(4))) / 7
         height: Style.space(32)
 
-        property bool isToday: (modelData.date || "") === root.todayStr && (modelData.date || "") !== ""
+        readonly property bool isToday: (modelData.date || "") === root.todayStr && (modelData.date || "") !== ""
 
         Column {
           anchors.centerIn: parent

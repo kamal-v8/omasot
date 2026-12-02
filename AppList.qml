@@ -1,13 +1,12 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Self-contained per-app screen-time breakdown list.
-// Conventions copied from Panel.qml weekly rows: horizontal rows with a
-// name label, dim track + foreground fill pill bar, and a value label;
-// PanelToolTip on row hover; Button with text/tooltipText/foreground/
-// fontFamily/fontSize/onClicked for the show more/less toggle.
+// Horizontal rows with a name label, dim track + foreground fill pill bar,
+// and a value label; PanelToolTip on row hover; Button for show more/less.
 Column {
   id: root
   width: parent.width
@@ -18,10 +17,13 @@ Column {
   property int dayTotalSeconds: 0
   property int unattributedSeconds: 0
   property var apps: []
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   property bool showMore: false
   property bool showIcons: true
+  property bool canResetToToday: false
+
+  signal resetToToday()
 
   // Themed-icon lookup copied from the shell kit (NotificationCard /
   // AppLibrary): Quickshell.iconPath resolves a desktop Icon= name to a
@@ -35,17 +37,22 @@ Column {
   }
 
   function formatTime(sec) {
-    if (!sec || sec <= 0) return "0m"
-    var m = Math.floor(sec / 60)
-    if (m <= 0) return "0m"
+    var s = Math.floor(sec || 0)
+    if (s <= 0) return "0m"
+    if (s < 60) return s + "s"
+    var m = Math.round(s / 60)
     var h = Math.floor(m / 60)
-    return (h > 0 ? h + "h " : "") + (m % 60) + "m"
+    var mm = m % 60
+    if (h > 0) return mm > 0 ? h + "h " + mm + "m" : h + "h"
+    return mm + "m"
   }
 
   // Share basis: the full screen-on day when known (so app rows and
   // the unattributed row share one scale and reconcile), else the
   // focused total.
   readonly property int shareBase: Math.max(1, root.dayTotalSeconds > 0 ? root.dayTotalSeconds : root.totalSeconds)
+  readonly property real nameColW: Style.space(96)
+  readonly property real valueColW: Style.space(82)
 
   // Collapsed view shows the first 6 apps plus an aggregated "Other" row
   // summing the rest. `apps` is expected pre-sorted descending by seconds.
@@ -62,12 +69,13 @@ Column {
 
   Item {
     width: parent.width
-    height: Math.max(headerText.height, helpButton.height)
+    height: Math.max(headerText.height, helpButton.height, todayButton.visible ? todayButton.height : 0)
 
     Text {
       id: headerText
+      textFormat: Text.PlainText
       anchors.left: parent.left
-      anchors.right: helpButton.left
+      anchors.right: todayButton.visible ? todayButton.left : helpButton.left
       anchors.rightMargin: Style.space(8)
       anchors.verticalCenter: parent.verticalCenter
       elide: Text.ElideRight
@@ -76,6 +84,23 @@ Column {
       font.pixelSize: Style.font.body
       font.bold: true
       color: Qt.darker(root.foreground, 1.2)
+    }
+
+    Button {
+      id: todayButton
+      visible: root.canResetToToday
+      anchors.right: helpButton.left
+      anchors.rightMargin: Style.space(4)
+      anchors.verticalCenter: parent.verticalCenter
+      text: "TODAY"
+      tooltipText: "Back to today's apps"
+      bordered: true
+      foreground: root.foreground
+      fontFamily: root.fontFamily
+      fontSize: Style.font.caption
+      horizontalPadding: Style.spacing.controlGap
+      verticalPadding: Style.spacing.labelGap
+      onClicked: root.resetToToday()
     }
 
     PanelActionButton {
@@ -105,6 +130,7 @@ Column {
       spacing: 0
 
       Text {
+        textFormat: Text.PlainText
         text: "FOCUSED"
         font.family: root.fontFamily
         font.pixelSize: Style.font.caption
@@ -113,11 +139,12 @@ Column {
       }
 
       Text {
+        textFormat: Text.PlainText
         text: root.formatTime(root.totalSeconds)
         font.family: root.fontFamily
         font.pixelSize: Style.font.title
         font.bold: true
-        color: Color.accent
+        color: Commons.Color.accent
       }
     }
 
@@ -128,6 +155,7 @@ Column {
       spacing: 0
 
       Text {
+        textFormat: Text.PlainText
         anchors.right: parent.right
         text: "OVERALL"
         font.family: root.fontFamily
@@ -137,6 +165,7 @@ Column {
       }
 
       Text {
+        textFormat: Text.PlainText
         anchors.right: parent.right
         text: root.formatTime(root.dayTotalSeconds > 0 ? root.dayTotalSeconds : root.totalSeconds)
         font.family: root.fontFamily
@@ -147,6 +176,7 @@ Column {
     }
 
     Text {
+      textFormat: Text.PlainText
       visible: root.dayTotalSeconds > root.totalSeconds
       anchors.centerIn: parent
       // dayTotalSeconds is 0 for a day with no screen-on time — guard the
@@ -177,9 +207,10 @@ Column {
     visible: root.unattributedSeconds > 0
 
     Text {
+      textFormat: Text.PlainText
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(90)
+      width: root.nameColW
       elide: Text.ElideRight
       text: "UNATTRIBUTED"
       font.family: root.fontFamily
@@ -188,9 +219,10 @@ Column {
     }
 
     Text {
+      textFormat: Text.PlainText
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(76)
+      width: root.valueColW
       horizontalAlignment: Text.AlignRight
       elide: Text.ElideRight
       text: root.formatTime(root.unattributedSeconds) + " · " + Math.round(100 * root.unattributedSeconds / root.shareBase) + "%"
@@ -201,25 +233,25 @@ Column {
 
     Item {
       anchors.left: parent.left
-      anchors.leftMargin: Style.space(90) + Style.space(8)
+      anchors.leftMargin: root.nameColW + Style.space(8)
       anchors.right: parent.right
-      anchors.rightMargin: Style.space(76) + Style.space(8)
+      anchors.rightMargin: root.valueColW + Style.space(8)
       anchors.verticalCenter: parent.verticalCenter
       height: Style.space(12)
 
       Rectangle {
         anchors.fill: parent
         color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
-        radius: height / 2
+        radius: Style.cornerRadius > 0 ? height / 2 : 0
       }
 
       Rectangle {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-          width: Math.min(parent.width, Math.max(0, (root.unattributedSeconds / root.shareBase) * parent.width))
-          height: parent.height
-          color: Qt.darker(root.foreground, 1.5)
-        radius: height / 2
+        width: Math.min(parent.width, Math.max(0, (root.unattributedSeconds / root.shareBase) * parent.width))
+        height: parent.height
+        color: Qt.darker(root.foreground, 1.5)
+        radius: Style.cornerRadius > 0 ? height / 2 : 0
         visible: root.unattributedSeconds > 0
       }
     }
@@ -237,6 +269,7 @@ Column {
       acceptedButtons: Qt.NoButton
     }
   }
+
   Repeater {
     model: root.visibleApps()
 
@@ -245,10 +278,10 @@ Column {
       width: parent.width
       height: Style.space(20)
 
-      property int seconds: modelData.seconds || 0
-      property int pct: Math.round(100 * seconds / root.shareBase)
-      property string appIcon: (modelData.icon || "")
-      property bool hasIcon: root.showIcons && appIcon !== ""
+      readonly property int seconds: modelData.seconds || 0
+      readonly property int pct: Math.round(100 * seconds / root.shareBase)
+      readonly property string appIcon: (modelData.icon || "")
+      readonly property bool hasIcon: root.showIcons && appIcon !== ""
 
       Image {
         id: appIconImage
@@ -270,10 +303,11 @@ Column {
 
       Text {
         id: nameLabel
+        textFormat: Text.PlainText
         anchors.left: parent.left
         anchors.leftMargin: appIconImage.visible ? appIconImage.width + Style.space(6) : 0
         anchors.verticalCenter: parent.verticalCenter
-        width: Style.space(90) - (appIconImage.visible ? appIconImage.width + Style.space(6) : 0)
+        width: root.nameColW - (appIconImage.visible ? appIconImage.width + Style.space(6) : 0)
         elide: Text.ElideRight
         text: modelData.name || ""
         font.family: root.fontFamily
@@ -283,9 +317,10 @@ Column {
 
       Text {
         id: valueLabel
+        textFormat: Text.PlainText
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: Style.space(76)
+        width: root.valueColW
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideRight
         text: root.formatTime(seconds) + " · " + pct + "%"
@@ -295,17 +330,17 @@ Column {
       }
 
       Item {
-        anchors.left: nameLabel.right
-        anchors.leftMargin: Style.space(8)
-        anchors.right: valueLabel.left
-        anchors.rightMargin: Style.space(8)
+        anchors.left: parent.left
+        anchors.leftMargin: root.nameColW + Style.space(8)
+        anchors.right: parent.right
+        anchors.rightMargin: root.valueColW + Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
         height: Style.space(12)
 
         Rectangle {
           anchors.fill: parent
           color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
-          radius: height / 2
+          radius: Style.cornerRadius > 0 ? height / 2 : 0
         }
 
         Rectangle {
@@ -314,7 +349,7 @@ Column {
           width: Math.min(parent.width, Math.max(0, (seconds / root.shareBase) * parent.width))
           height: parent.height
           color: root.foreground
-          radius: height / 2
+          radius: Style.cornerRadius > 0 ? height / 2 : 0
           visible: seconds > 0
         }
       }
@@ -334,8 +369,8 @@ Column {
     }
   }
 
-
   Text {
+    textFormat: Text.PlainText
     visible: (root.apps || []).length === 0 && root.unattributedSeconds <= 0
     text: "No app data for this period yet."
     font.family: root.fontFamily

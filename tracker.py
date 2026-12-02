@@ -111,7 +111,7 @@ def clean_app_name(name):
     try:
         if not isinstance(name, str):
             return None
-        t = name.strip().lower()
+        t = name.strip().lower().replace("<", "").replace(">", "")
         for _ in range(2):
             for suf in APP_NAME_SUFFIXES:
                 if t.endswith(suf) and len(t) > len(suf) + 1:
@@ -1054,13 +1054,16 @@ def read_reminder_file():
 
 def toggle_reminders():
     """Enable/disable screen time reminders."""
-    enabled, _ = _get_reminder_settings(load_data())
+    now_enabled = True
 
     def mutate(data):
+        nonlocal now_enabled
+        enabled, _ = _get_reminder_settings(data)
+        now_enabled = not enabled
         settings = data.get("_settings", {})
         if not isinstance(settings, dict):
             settings = {}
-        settings["screen_time_reminders"] = not enabled
+        settings["screen_time_reminders"] = now_enabled
         data["_settings"] = settings
         # Discard a reminder that is on screen right now so disabling takes
         # effect immediately rather than after the freshness window lapses.
@@ -1070,7 +1073,7 @@ def toggle_reminders():
             reminders["session_seconds"] = 0
 
     update_state(mutate)
-    if not enabled:  # we just disabled it
+    if not now_enabled:
         clear_reminder_file()
     print_today()
 

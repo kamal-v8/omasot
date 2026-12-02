@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -60,11 +61,14 @@ BarWidget {
   }
 
   // The tracker counts in 5 second steps, so poll often enough for the
-  // number to feel live.
+  // number to feel live while the bar is visible and unlocked.
+  readonly property bool pollActive: !root.bar || (!root.bar.barHidden && !root.bar.sessionLocked)
+  onPollActiveChanged: if (pollActive) root.refresh()
+
   Timer {
     interval: 15000
     repeat: true
-    running: true
+    running: root.pollActive
     onTriggered: root.refresh()
   }
 
@@ -80,6 +84,9 @@ BarWidget {
 
   // Bar framework panel contract — required for proper open/close coordination
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
+  readonly property real openPanelIndicatorWidth: button.labelWidth
+  readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
+  readonly property bool popoutSwitchClosing: panelLoader.item ? panelLoader.item.popoutSwitchClosing === true : false
 
   function open() {
     if (panelLoader.item) panelLoader.item.open()
@@ -87,6 +94,10 @@ BarWidget {
 
   function close() {
     if (panelLoader.item) panelLoader.item.close()
+  }
+
+  function closeForPopoutSwitch() {
+    if (panelLoader.item) panelLoader.item.closeForPopoutSwitch()
   }
 
   function togglePanel() {
@@ -105,6 +116,7 @@ BarWidget {
       Qt.callLater(root.injectPanel)
     }
   }
+
   WidgetButton {
     id: button
     anchors.fill: parent
